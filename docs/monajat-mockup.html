@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مناجات — طرح اولیه رابط کاربری</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#FBF6EA; --surface:#FFFFFF; --surface2:#F4ECD8; --text:#2B2418; --muted:#7A6E58;
+  --gold:#B8892B; --gold-soft:#F1E1B5; --line:#E8DDC3; --ok:#4E8B5F; --danger:#B5483A;
+  --shadow:0 2px 10px rgba(80,60,20,.08);
+}
+body.dark{
+  --bg:#171B22; --surface:#212733; --surface2:#2A3141; --text:#EEE9DC; --muted:#9AA1B0;
+  --gold:#D9AE55; --gold-soft:#3A3524; --line:#323A4B; --ok:#6DB382; --danger:#E07B6B;
+  --shadow:0 2px 10px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Vazirmatn',Tahoma,sans-serif;background:#CFC7B2;color:var(--text);min-height:100vh;
+  display:flex;align-items:center;justify-content:center;padding:20px;transition:background .3s}
+body.dark{background:#0B0D11}
+.phone{width:390px;height:800px;max-height:calc(100vh - 40px);background:var(--bg);border-radius:34px;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden;display:flex;flex-direction:column;position:relative;
+  border:8px solid #1c1c1c;transition:background .3s}
+.status{height:26px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;color:var(--muted);flex-shrink:0}
+.topbar{padding:6px 20px 10px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.topbar h1{font-size:22px;font-weight:800}
+.topbar .sub{font-size:12px;color:var(--muted)}
+.back{background:var(--surface);border:1px solid var(--line);border-radius:12px;width:38px;height:38px;font-size:18px;color:var(--text);cursor:pointer;display:none}
+.content{flex:1;overflow-y:auto;padding:4px 16px 16px}
+.content::-webkit-scrollbar{width:0}
+.screen{display:none;animation:fade .25s}
+.screen.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* nav */
+.nav{display:flex;background:var(--surface);border-top:1px solid var(--line);flex-shrink:0;padding:6px 6px 10px}
+.nav button{flex:1;background:none;border:none;font-family:inherit;color:var(--muted);cursor:pointer;padding:6px 0;border-radius:14px;
+  display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px}
+.nav button .ic{font-size:21px;line-height:1.2}
+.nav button.active{color:var(--gold);font-weight:700}
+.nav button.active .ic{background:var(--gold-soft);border-radius:12px;padding:0 16px}
+
+/* cards */
+.card{background:var(--surface);border-radius:20px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow);border:1px solid var(--line)}
+.card h3{font-size:15px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.hero{background:linear-gradient(135deg,#C99A38,#8E6A1C);color:#fff;border:none;position:relative;overflow:hidden}
+body.dark .hero{background:linear-gradient(135deg,#6C5320,#3B2E12)}
+.hero::after{content:"☪";position:absolute;left:-14px;bottom:-34px;font-size:130px;opacity:.12}
+.hero .date{font-size:20px;font-weight:800}
+.hero .wd{font-size:13px;opacity:.9;margin-top:2px}
+.hero .next{margin-top:14px;background:rgba(255,255,255,.16);border-radius:14px;padding:12px}
+.hero .next small{display:block;font-size:11px;opacity:.85}
+.hero .count{font-size:26px;font-weight:800;letter-spacing:1px;margin-top:2px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.row:last-child{border-bottom:none}
+.row .t{font-weight:600;font-size:14px}
+.row .d{font-size:12px;color:var(--muted);margin-top:2px}
+.badge{font-size:11px;padding:3px 10px;border-radius:20px;background:var(--gold-soft);color:var(--gold);font-weight:700;white-space:nowrap}
+.badge.off{background:var(--surface2);color:var(--muted)}
+.ptime{font-size:18px;font-weight:800;color:var(--gold)}
+
+/* today list */
+.prayer{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px dashed var(--line)}
+.prayer:last-child{border-bottom:none}
+.prayer .pic{width:42px;height:42px;border-radius:14px;background:var(--gold-soft);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.prayer .info{flex:1;min-width:0}
+.prayer .info b{font-size:14px}
+.prayer .info div{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prayer .tm{text-align:left}
+.prayer .tm .ptime{display:block}
+.prayer .tm small{font-size:11px;color:var(--muted)}
+.prayer.disabled{opacity:.5}
+
+/* toggle */
+.sw{width:48px;height:28px;border-radius:20px;background:var(--line);position:relative;cursor:pointer;flex-shrink:0;transition:.2s;border:none}
+.sw::after{content:"";position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sw.on{background:var(--gold)}
+.sw.on::after{right:23px}
+
+/* segmented */
+.seg{display:flex;background:var(--surface2);border-radius:14px;padding:4px;gap:4px}
+.seg button{flex:1;border:none;background:none;font-family:inherit;font-size:13px;padding:9px 4px;border-radius:10px;color:var(--muted);cursor:pointer}
+.seg button.active{background:var(--surface);color:var(--gold);font-weight:700;box-shadow:var(--shadow)}
+
+/* stepper */
+.stepper{display:flex;align-items:center;gap:10px}
+.stepper button{width:34px;height:34px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);color:var(--text);font-size:18px;cursor:pointer;font-family:inherit}
+.stepper span{min-width:70px;text-align:center;font-weight:700}
+
+/* time picker */
+.timebox{display:flex;gap:8px;align-items:center;direction:ltr}
+.timebox select{font-family:inherit;font-size:18px;font-weight:700;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);color:var(--text)}
+
+/* buttons */
+.btn{width:100%;border:none;border-radius:14px;padding:13px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;background:var(--gold);color:#fff}
+.btn.ghost{background:var(--surface2);color:var(--text);font-weight:500}
+.btn.sm{width:auto;padding:8px 14px;font-size:12px}
+.hint{font-size:12px;color:var(--muted);line-height:1.8;margin-top:8px}
+.calc{background:var(--gold-soft);border-radius:14px;padding:12px;font-size:13px;line-height:1.9;margin-top:10px}
+.calc b{color:var(--gold)}
+
+/* audio list */
+.audio{display:flex;align-items:center;gap:10px;padding:10px;border-radius:14px;background:var(--surface2);margin-bottom:8px}
+.audio .ai{width:38px;height:38px;border-radius:12px;background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.audio .at{flex:1;min-width:0}
+.audio .at b{font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.audio .at small{font-size:11px;color:var(--muted)}
+.audio .ab{display:flex;gap:4px}
+.audio .ab button{width:28px;height:28px;border-radius:9px;border:none;background:var(--surface);color:var(--muted);cursor:pointer;font-size:13px}
+.audio .ab button.del{color:var(--danger)}
+.audio .today-mark{font-size:10px;background:var(--gold);color:#fff;padding:1px 7px;border-radius:10px;margin-right:6px}
+
+.ptabs{display:flex;gap:6px;margin-bottom:12px}
+.ptabs button{flex:1;border:1px solid var(--line);background:var(--surface);font-family:inherit;border-radius:14px;padding:10px 2px;font-size:12px;color:var(--muted);cursor:pointer;line-height:1.5}
+.ptabs button.active{background:var(--gold);color:#fff;border-color:var(--gold);font-weight:700}
+select.field,input.field{width:100%;font-family:inherit;font-size:14px;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);color:var(--text)}
+.about-logo{text-align:center;padding:10px 0 4px}
+.about-logo .lg{width:84px;height:84px;margin:auto;border-radius:26px;background:linear-gradient(135deg,#C99A38,#8E6A1C);display:flex;align-items:center;justify-content:center;font-size:42px;color:#fff;box-shadow:var(--shadow)}
+.about-logo h2{margin-top:10px;font-size:22px}
+.about-logo p{color:var(--muted);font-size:13px}
+a.link{color:var(--gold);font-weight:700;text-decoration:none}
+.toast{position:absolute;bottom:90px;left:50%;transform:translateX(-50%) translateY(20px);background:#222;color:#fff;padding:10px 18px;border-radius:20px;font-size:12px;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.note{max-width:300px;margin-right:30px;font-size:13px;line-height:2;color:#4a4231}
+body.dark .note{color:#aab}
+.note h2{margin-bottom:8px}
+.city{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1.5px solid var(--line);border-radius:16px;margin-bottom:8px;cursor:pointer;background:var(--surface)}
+.city.active{border-color:var(--gold);background:var(--gold-soft)}
+.radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--muted);flex-shrink:0;margin-top:3px;position:relative}
+.city.active .radio{border-color:var(--gold)}
+.city.active .radio::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--gold)}
+.city .cb{flex:1;min-width:0}
+.city .cb b{font-size:14px}
+.city .url{direction:ltr;text-align:left;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.chip{font-size:10.5px;padding:2px 8px;border-radius:10px;background:var(--surface2);color:var(--muted)}
+.chip.ok{background:var(--gold-soft);color:var(--gold);font-weight:700}
+.city.active .chip{background:var(--surface)}
+.city.active .chip.ok{background:var(--surface)}
+.chip.none{color:var(--danger)}
+.city .acts{display:flex;flex-direction:column;gap:4px}
+.city .acts button{width:30px;height:30px;border-radius:10px;border:none;background:var(--surface2);cursor:pointer;font-size:13px;color:var(--text)}
+.city.active .acts button{background:var(--surface)}
+.city .acts button.dis{opacity:.35}
+.overlay{position:absolute;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:20}
+.overlay.show{display:flex}
+.sheet{background:var(--bg);width:100%;border-radius:26px 26px 0 0;padding:20px 18px 22px;max-height:92%;overflow:auto;animation:fade .2s}
+.sheet h3{font-size:17px;margin-bottom:6px}
+.lbl{font-size:12px;color:var(--muted);margin:12px 0 5px;display:block}
+input.field.ltr{direction:ltr;text-align:left}
+.preview{font-size:11px;direction:ltr;text-align:left;color:var(--muted);margin-top:6px;word-break:break-all;line-height:1.6}
+.err{color:var(--danger);font-size:12px;margin-top:6px;min-height:16px}
+.warn{background:rgba(181,72,58,.12);border:1px solid var(--danger);border-radius:14px;padding:12px;font-size:12.5px;line-height:1.9;margin-bottom:10px}
+.btnrow{display:flex;gap:8px;margin-top:14px}
+.spin{display:inline-block;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toast{z-index:30}
+.note label{display:block;margin-top:10px;cursor:pointer}
+@media(max-width:820px){.note{display:none}}
+</style>
+</head>
+<body>
+
+<div class="note">
+  <h2>مناجات — طرح اولیه</h2>
+  این یک پیش‌نمایش تعاملی است:<br>
+  • با نوار پایین بین صفحه‌ها جابه‌جا شوید.<br>
+  • کلیدها، گام فاصله، حالت پخش و تم قابل تغییرند.<br>
+  • صفحه «درباره» از «تنظیمات» باز می‌شود.<br>
+  • زمان‌های اذان نمونه‌اند.<br>
+  • شهرها: در «تنظیمات» شهر اضافه، ویرایش، حذف و فعال کنید.<br>
+  <label><input type="checkbox" onchange="offline=this.checked"> شبیه‌سازی قطع اینترنت</label>
+</div>
+
+<div class="phone" id="phone">
+  <div class="status"><span>۰۴:۴۰</span><span>▂▄▆ 🔋</span></div>
+  <div class="topbar">
+    <div>
+      <h1 id="title">امروز</h1>
+      <div class="sub" id="subtitle">مناجات پیش از اذان</div>
+    </div>
+    <button class="back" id="backBtn" onclick="go('settings')">→</button>
+  </div>
+
+  <div class="content">
+
+    <!-- HOME -->
+    <section class="screen active" id="home">
+      <div class="card hero">
+        <div class="date" id="hDate">۲۹ آذر ۱۴۰۵</div>
+        <div class="wd">یکشنبه</div>
+        <div class="next">
+          <small>پخش بعدی: مناجات صبح (فردا)</small>
+          <div class="count" id="countdown">۲۴:۵۵:۱۰</div>
+          <small id="nextAt">شروع پخش ساعت ۰۵:۲۴ — پیش از اذان ۰۵:۳۷</small>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>🕌 اذان‌های امروز <span class="badge" style="margin-right:auto" id="todayCity">زابل</span></h3>
+        <div id="todayList"></div>
+      </div>
+
+      <div class="card">
+        <h3>ℹ️ وضعیت</h3>
+        <div class="row" id="homeData"></div>
+        <div class="row"><div><div class="t">زمان‌بندی پس‌زمینه</div><div class="d">آلارم دقیق فعال است</div></div><span class="badge">✓ فعال</span></div>
+      </div>
+    </section>
+
+    <!-- SECTIONS -->
+    <section class="screen" id="sections">
+      <div class="ptabs" id="ptabs"></div>
+      <div id="sectionBody"></div>
+    </section>
+
+    <!-- LIBRARY -->
+    <section class="screen" id="library">
+      <div class="card">
+        <h3>🎧 فایل‌های صوتی</h3>
+        <div class="hint" style="margin:-4px 0 10px">فایل‌ها برای بخش انتخاب‌شده در «بخش‌ها» استفاده می‌شوند. ترتیب لیست در حالت پشت‌سرهم اهمیت دارد.</div>
+        <div class="seg" id="libTabs" style="margin-bottom:12px"></div>
+        <div id="libList"></div>
+        <button class="btn" onclick="toast('انتخاب فایل از حافظه گوشی…')">＋ افزودن از حافظه گوشی</button>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="screen" id="settings">
+      <div class="card">
+        <h3>📅 تاریخ</h3>
+        <div class="row"><div><div class="t">تاریخ امروز</div><div class="d">بر پایه ساعت سیستم — شمسی</div></div><b id="sDate">۲۹ آذر ۱۴۰۵</b></div>
+      </div>
+
+      <div class="card">
+        <h3>🏙️ شهرها <span class="badge" style="margin-right:auto" id="cityCount"></span></h3>
+        <div class="hint" style="margin:-4px 0 10px">با زدن روی هر شهر، آن را فعال کنید. آدرس می‌تواند شامل <span dir="ltr">{year}</span> باشد یا با / تمام شود؛ سال شمسی به‌صورت خودکار اضافه می‌شود.</div>
+        <div id="cityList"></div>
+        <button class="btn ghost" onclick="openCity()">＋ افزودن شهر</button>
+      </div>
+
+      <div class="card" id="cacheCard"></div>
+
+      <div class="card">
+        <h3>⚙️ عمومی</h3>
+        <div class="row"><div><div class="t">فاصله پیش‌فرض</div><div class="d">بین پایان مناجات و اذان</div></div>
+          <div class="stepper"><button onclick="defGap(1)">+</button><span id="defGapV">۱ دقیقه</span><button onclick="defGap(-1)">−</button></div></div>
+        <div class="row"><div><div class="t">تم تیره</div></div><button class="sw" id="themeSw" onclick="toggleTheme()"></button></div>
+        <div class="row"><div><div class="t">زبان</div></div><span class="badge">فارسی</span></div>
+      </div>
+
+      <div class="card">
+        <h3>🔔 مجوزها</h3>
+        <div class="row"><div><div class="t">اعلان‌ها</div><div class="d">لازم برای پخش در پس‌زمینه</div></div><span class="badge">✓ داده شد</span></div>
+        <div class="row"><div><div class="t">آلارم دقیق</div></div><span class="badge">✓ داده شد</span></div>
+        <div class="row"><div><div class="t">بهینه‌سازی باتری</div><div class="d">برای اطمینان، برنامه را مستثنی کنید</div></div><button class="btn sm" onclick="toast('باز کردن تنظیمات باتری')">تنظیم</button></div>
+      </div>
+
+      <button class="btn ghost" onclick="go('about')">درباره برنامه ←</button>
+    </section>
+
+    <!-- ABOUT -->
+    <section class="screen" id="about">
+      <div class="card">
+        <div class="about-logo">
+          <div class="lg">🕌</div>
+          <h2>مناجات</h2>
+          <p>پخش خودکار مناجات پیش از اذان</p>
+          <p style="margin-top:4px">نسخه ۱٫۰٫۰</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row"><span class="t">سازنده</span><b>AmirAl</b></div>
+        <div class="row"><span class="t">تلگرام</span><a class="link" href="https://t.me/AmirAlDev" target="_blank" dir="ltr">Telegram · @AmirAlDev</a></div>
+        <div class="row"><span class="t">منبع زمان اذان</span><a class="link" href="https://irangaah.ir" target="_blank" dir="ltr">irangaah.ir</a></div>
+        <div class="row"><span class="t">حریم خصوصی</span><span class="d">همه داده‌ها فقط روی گوشی شما می‌ماند</span></div>
+      </div>
+    </section>
+
+  </div>
+
+  <nav class="nav" id="nav">
+    <button class="active" data-s="home" onclick="go('home')"><span class="ic">🏠</span>امروز</button>
+    <button data-s="sections" onclick="go('sections')"><span class="ic">🕋</span>بخش‌ها</button>
+    <button data-s="library" onclick="go('library')"><span class="ic">🎧</span>کتابخانه</button>
+    <button data-s="settings" onclick="go('settings')"><span class="ic">⚙️</span>تنظیمات</button>
+  </nav>
+  <div class="overlay" id="overlay" onclick="if(event.target===this)closeModal()"><div class="sheet" id="sheet"></div></div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+const fa = n => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+const pad = n => String(n).padStart(2,'0');
+const fmtDur = s => fa(Math.floor(s/60)) + ' دقیقه' + (s%60 ? ' و ' + fa(s%60) + ' ثانیه' : '');
+const fmtClock = m => { m=((m%1440)+1440)%1440; return fa(pad(Math.floor(m/60))+':'+pad(m%60)); };
+
+// sample state
+const S = {
+  fajr:  {name:'نماز صبح',       adhanName:'اذان صبح', icon:'🌅', adhan:5*60+37,  on:true,  before:true,  gap:1, fixed:[4,45], mode:'seq', idx:1,
+          files:[{n:'مناجات ابوحمزه ثمالی.mp3',d:690},{n:'دعای سحر.mp3',d:520},{n:'مناجات امیرالمؤمنین.mp3',d:305}]},
+  dhuhr: {name:'نماز ظهر و عصر', adhanName:'اذان ظهر', icon:'☀️', adhan:11*60+26, on:true,  before:true,  gap:1, fixed:[11,0], mode:'rand', idx:0,
+          files:[{n:'زیارت عاشورا (کوتاه).mp3',d:420},{n:'دعای فرج.mp3',d:180}]},
+  maghrib:{name:'نماز مغرب و عشا',adhanName:'اذان مغرب',icon:'🌇', adhan:16*60+56, on:false, before:false,gap:1, fixed:[16,30],mode:'seq', idx:0,
+          files:[{n:'دعای کمیل.mp3',d:1500}]}
+};
+let defaultGap = 1, curSec = 'fajr', libSec = 'fajr';
+const keys = ['fajr','dhuhr','maghrib'];
+
+function startMinutes(s){
+  const f = s.files[s.idx % s.files.length];
+  return s.before ? s.adhan - Math.ceil((f.d + s.gap*60)/60) : s.fixed[0]*60 + s.fixed[1];
+}
+
+// ---------- navigation ----------
+function go(id){
+  document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('active', e.id===id));
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active', b.dataset.s===id));
+  const T = {home:['امروز','مناجات پیش از اذان'],sections:['بخش‌ها','تنظیم هر نوبت نماز'],library:['کتابخانه صوتی','فایل‌های مناجات'],settings:['تنظیمات','منبع اذان، ظاهر و مجوزها'],about:['درباره','مناجات']};
+  document.getElementById('title').textContent = T[id][0];
+  document.getElementById('subtitle').textContent = T[id][1];
+  document.getElementById('backBtn').style.display = id==='about' ? 'block' : 'none';
+  if(id==='about') document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active', b.dataset.s==='settings'));
+  document.querySelector('.content').scrollTop = 0;
+}
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),1800)}
+function toggleTheme(){document.body.classList.toggle('dark');document.getElementById('themeSw').classList.toggle('on')}
+function defGap(d){defaultGap=Math.min(10,Math.max(0,defaultGap+d));document.getElementById('defGapV').textContent=fa(defaultGap)+' دقیقه'}
+
+// ---------- home ----------
+function renderToday(){
+  document.getElementById('todayList').innerHTML = keys.map(k=>{
+    const s=S[k], f=s.files[s.idx%s.files.length];
+    return `<div class="prayer ${s.on?'':'disabled'}">
+      <div class="pic">${s.icon}</div>
+      <div class="info"><b>${s.adhanName}</b><div>${s.on ? '🎧 '+f.n : 'غیرفعال'}</div></div>
+      <div class="tm"><span class="ptime">${fmtClock(s.adhan)}</span><small>${s.on?'شروع '+fmtClock(startMinutes(s)):'—'}</small></div>
+    </div>`}).join('');
+  const f=S.fajr; document.getElementById('nextAt').textContent = `شروع پخش ساعت ${fmtClock(startMinutes(f))} — پیش از اذان ${fmtClock(f.adhan)}`;
+}
+
+// ---------- sections ----------
+function renderPtabs(){
+  document.getElementById('ptabs').innerHTML = keys.map(k=>`<button class="${k===curSec?'active':''}" onclick="curSec='${k}';renderSections()">${S[k].icon}<br>${S[k].name}</button>`).join('');
+}
+function renderSections(){
+  renderPtabs();
+  const s=S[curSec], f=s.files[s.idx%s.files.length];
+  const h=s.fixed[0], m=s.fixed[1];
+  let hOpt='',mOpt='';
+  for(let i=0;i<24;i++)hOpt+=`<option ${i===h?'selected':''}>${pad(i)}</option>`;
+  for(let i=0;i<60;i+=1)mOpt+=`<option ${i===m?'selected':''}>${pad(i)}</option>`;
+  const gapTxt = s.gap%1 ? fa(Math.floor(s.gap))+' و نیم دقیقه' : fa(s.gap)+' دقیقه';
+  document.getElementById('sectionBody').innerHTML = `
+    <div class="card">
+      <div class="row"><div><div class="t">فعال‌سازی ${s.name}</div><div class="d">${s.adhanName}: ${fmtClock(s.adhan)}</div></div>
+        <button class="sw ${s.on?'on':''}" onclick="S[curSec].on=!S[curSec].on;renderSections();renderToday()"></button></div>
+    </div>
+    <div style="${s.on?'':'opacity:.45;pointer-events:none'}">
+    <div class="card">
+      <h3>⏱ زمان پخش</h3>
+      <div class="row"><div><div class="t">پخش پیش از اذان</div><div class="d">شروع = اذان − (مدت فایل + فاصله)</div></div>
+        <button class="sw ${s.before?'on':''}" onclick="S[curSec].before=!S[curSec].before;renderSections();renderToday()"></button></div>
+      ${s.before ? `
+        <div class="row"><div class="t">فاصله تا اذان</div>
+          <div class="stepper"><button onclick="gap(0.5)">+</button><span>${gapTxt}</span><button onclick="gap(-0.5)">−</button></div></div>
+        <div class="calc">فایل امروز: <b>${f.n}</b><br>مدت: <b>${fmtDur(f.d)}</b> + فاصله <b>${gapTxt}</b><br>
+        شروع پخش: <b>${fmtClock(startMinutes(s))}</b> (اذان ${fmtClock(s.adhan)})</div>
+      ` : `
+        <div class="row"><div class="t">ساعت شروع ثابت</div>
+          <div class="timebox"><select onchange="S[curSec].fixed[0]=+this.value;renderToday()">${hOpt}</select>:<select onchange="S[curSec].fixed[1]=+this.value;renderToday()">${mOpt}</select></div></div>
+        <div class="hint">هر روز دقیقاً در این ساعت پخش می‌شود.</div>
+      `}
+    </div>
+    <div class="card">
+      <h3>🔁 حالت پخش</h3>
+      <div class="seg">
+        <button class="${s.mode==='seq'?'active':''}" onclick="S[curSec].mode='seq';renderSections()">پشت‌سرهم</button>
+        <button class="${s.mode==='rand'?'active':''}" onclick="S[curSec].mode='rand';renderSections()">تصادفی</button>
+      </div>
+      <div class="hint">${s.mode==='seq'?'روز اول فایل ۱، روز دوم فایل ۲، … و پس از آخرین فایل دوباره از اول (بر پایه تاریخ شمسی).':'هر روز یک فایل به‌صورت تصادفی انتخاب می‌شود.'}</div>
+    </div>
+    <div class="card">
+      <h3>🎧 فایل‌ها (${fa(s.files.length)})</h3>
+      ${audioRows(curSec,false)}
+      <button class="btn ghost" onclick="toast('انتخاب فایل از حافظه گوشی…')">＋ افزودن فایل</button>
+    </div>
+    </div>`;
+}
+function gap(d){const s=S[curSec];s.gap=Math.min(10,Math.max(0,s.gap+d));renderSections();renderToday()}
+
+// ---------- audio rows ----------
+function audioRows(k, reorder){
+  const s=S[k];
+  if(!s.files.length) return '<div class="hint">فایلی انتخاب نشده است.</div>';
+  return s.files.map((f,i)=>`
+    <div class="audio">
+      <div class="ai">🎵</div>
+      <div class="at"><b>${f.n}</b><small>${fmtDur(f.d)} ${i===s.idx%s.files.length && s.on?'<span class="today-mark">امروز</span>':''}</small></div>
+      <div class="ab">
+        ${reorder?`<button onclick="mv('${k}',${i},-1)">▲</button><button onclick="mv('${k}',${i},1)">▼</button>`:''}
+        <button class="del" onclick="rm('${k}',${i})">✕</button>
+      </div>
+    </div>`).join('');
+}
+function mv(k,i,d){const a=S[k].files,j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];renderAll()}
+function rm(k,i){S[k].files.splice(i,1);if(!S[k].files.length)S[k].files.push({n:'(فایلی انتخاب نشده)',d:60});renderAll()}
+
+// ---------- library ----------
+function renderLibrary(){
+  document.getElementById('libTabs').innerHTML = keys.map(k=>`<button class="${k===libSec?'active':''}" onclick="libSec='${k}';renderLibrary()">${S[k].name.split(' ')[1]||S[k].name}</button>`).join('');
+  document.getElementById('libList').innerHTML = audioRows(libSec,true);
+}
+function renderAll(){renderToday();renderSections();renderLibrary();renderCities();renderCache();renderHomeStatus()}
+
+// countdown (static demo ticking)
+let secs = 24*3600+55*60+10;
+setInterval(()=>{secs--;const h=Math.floor(secs/3600),m=Math.floor(secs%3600/60),s=secs%60;
+  document.getElementById('countdown').textContent=fa(pad(h)+':'+pad(m)+':'+pad(s))},1000);
+
+// ================= Cities + cache =================
+const CUR_YEAR = 1405;
+const C = [
+  {id:'zabol',  name:'زابل', url:'https://irangaah.ir/azan/zabol/{year}', cache:{1405:{days:365,last:'۲ روز پیش'},1404:{days:365,last:'۱۴۰۴/۱۲/۲۰'}}},
+  {id:'tehran', name:'تهران', url:'https://irangaah.ir/azan/tehran/',      cache:{}},
+  {id:'mashhad',name:'مشهد', url:'https://irangaah.ir/azan/mashhad/{year}', cache:{1405:{days:365,last:'۵ روز پیش'}}}
+];
+let activeCity='zabol', offline=false, loading=false, editingId=null, uid=1;
+const city = id => C.find(c=>c.id===(id||activeCity));
+const resolveUrl = (u,y) => u.includes('{year}') ? u.split('{year}').join(y) : (u.endsWith('/') ? u+y : u+'/'+y);
+const esc = t => String(t).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function renderCities(){
+  document.getElementById('cityCount').textContent = fa(C.length)+' شهر';
+  document.getElementById('cityList').innerHTML = C.map(c=>{
+    const yrs = Object.keys(c.cache).sort().reverse();
+    const chips = yrs.length ? yrs.map(y=>`<span class="chip ok">${fa(y)} · ${fa(c.cache[y].days)} روز</span>`).join('') : '<span class="chip none">بدون داده ذخیره‌شده</span>';
+    const act = c.id===activeCity;
+    return `<div class="city ${act?'active':''}" onclick="setActive('${c.id}')">
+      <div class="radio"></div>
+      <div class="cb"><b>${esc(c.name)}</b> ${act?'<span class="badge" style="margin-right:6px">فعال</span>':''}
+        <div class="url">${esc(c.url)}</div><div class="chips">${chips}</div></div>
+      <div class="acts" onclick="event.stopPropagation()">
+        <button onclick="openCity('${c.id}')" title="ویرایش">✎</button>
+        <button class="${act?'dis':''}" onclick="delCity('${c.id}')" title="حذف">🗑</button>
+      </div></div>`}).join('');
+}
+function renderCache(){
+  const c=city(), e=c.cache[CUR_YEAR];
+  let h=`<h3>💾 حافظه نهان — ${esc(c.name)}</h3>`;
+  if(loading){
+    h+=`<div class="row"><div class="t"><span class="spin">⟳</span> در حال دریافت اطلاعات سال ${fa(CUR_YEAR)}…</div></div>`;
+  } else if(e){
+    h+=`<div class="row"><div class="t">سال</div><b>${fa(CUR_YEAR)}</b></div>
+        <div class="row"><div class="t">روزهای ذخیره‌شده</div><span class="badge">${fa(e.days)} روز</span></div>
+        <div class="row"><div class="t">آخرین دریافت</div><span class="d">${e.last}</span></div>
+        <div class="row"><div class="t">وضعیت</div><span class="badge">✓ آفلاین در دسترس</span></div>
+        <div class="hint" dir="ltr" style="text-align:left">${esc(resolveUrl(c.url,CUR_YEAR))}</div>`;
+  } else {
+    h+=`<div class="warn">⚠️ ${offline?'اتصال به سایت برقرار نشد و':'هنوز'} داده‌ای برای «${esc(c.name)}» در سال ${fa(CUR_YEAR)} ذخیره نشده است. می‌توانید دوباره تلاش کنید، زمان‌های امروز را دستی وارد کنید یا یک فایل JSON درون‌ریزی کنید.</div>`;
+  }
+  h+=`<div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn sm" style="flex:1" onclick="refreshCache()">⟳ به‌روزرسانی</button>
+        <button class="btn ghost sm" style="flex:1" onclick="toast('انتخاب فایل JSON…')">درون‌ریزی JSON</button></div>
+      <button class="btn ghost sm" style="width:100%;margin-top:8px" onclick="openManual()">ورود دستی زمان‌های امروز</button>`;
+  document.getElementById('cacheCard').innerHTML=h;
+}
+function renderHomeStatus(){
+  const c=city(), e=c.cache[CUR_YEAR];
+  document.getElementById('todayCity').textContent=c.name;
+  document.getElementById('homeData').innerHTML = e
+    ? `<div><div class="t">داده‌های اذان — ${esc(c.name)}</div><div class="d">ذخیره‌شده برای سال ${fa(CUR_YEAR)} — آفلاین در دسترس</div></div><span class="badge">✓ آماده</span>`
+    : `<div><div class="t">داده‌های اذان — ${esc(c.name)}</div><div class="d">داده‌ای برای سال ${fa(CUR_YEAR)} نیست — از «تنظیمات» دریافت یا دستی وارد کنید</div></div><span class="badge" style="background:rgba(181,72,58,.15);color:var(--danger)">! ناموجود</span>`;
+}
+function setActive(id){
+  if(id===activeCity)return;
+  activeCity=id; renderAll();
+  if(city().cache[CUR_YEAR]) toast('از حافظه نهان «'+city().name+'» استفاده شد');
+  else fetchSim();
+}
+function fetchSim(){
+  loading=true; renderCache();
+  setTimeout(()=>{
+    loading=false; const c=city();
+    if(offline){ toast('اتصال به سایت برقرار نشد'); }
+    else { c.cache[CUR_YEAR]={days:365,last:'همین الان'}; toast('تقویم کامل سال '+fa(CUR_YEAR)+' ذخیره شد'); }
+    renderAll();
+  },1300);
+}
+function refreshCache(){ fetchSim(); }
+
+// ---- modal
+function showModal(html){document.getElementById('sheet').innerHTML=html;document.getElementById('overlay').classList.add('show')}
+function closeModal(){document.getElementById('overlay').classList.remove('show')}
+function openCity(id){
+  editingId=id||null; const c=id?city(id):{name:'',url:''};
+  showModal(`<h3>${id?'ویرایش شهر':'افزودن شهر'}</h3>
+    <label class="lbl">نام شهر</label>
+    <input class="field" id="cName" value="${esc(c.name)}" placeholder="مثلاً مشهد">
+    <label class="lbl">آدرس صفحه اذان</label>
+    <input class="field ltr" id="cUrl" value="${esc(c.url)}" placeholder="https://irangaah.ir/azan/mashhad/{year}" oninput="cityPreview()">
+    <div class="hint">می‌توانید <span dir="ltr">{year}</span> را در آدرس بگذارید، یا آدرس پایه‌ای که با <span dir="ltr">/</span> تمام می‌شود وارد کنید.</div>
+    <div class="preview" id="cPrev"></div>
+    <div class="err" id="cErr"></div>
+    <div class="btnrow"><button class="btn" onclick="saveCity()">ذخیره</button><button class="btn ghost" onclick="closeModal()">انصراف</button></div>`);
+  cityPreview();
+}
+function cityPreview(){
+  const u=document.getElementById('cUrl').value.trim();
+  document.getElementById('cPrev').textContent = u ? ('آدرس نهایی برای '+CUR_YEAR+':  '+resolveUrl(u,CUR_YEAR)) : '';
+}
+function saveCity(){
+  const n=document.getElementById('cName').value.trim(), u=document.getElementById('cUrl').value.trim(), er=document.getElementById('cErr');
+  if(!n){er.textContent='نام شهر را وارد کنید.';return}
+  if(!/^https?:\/\/\S+\.\S+/.test(u)){er.textContent='آدرس باید با http:// یا https:// شروع شود.';return}
+  if(C.some(c=>c.name===n && c.id!==editingId)){er.textContent='شهری با این نام قبلاً ثبت شده است.';return}
+  if(editingId){const c=city(editingId); const changed=c.url!==u; c.name=n; c.url=u; if(changed) c.cache={};}
+  else { C.push({id:'c'+(uid++),name:n,url:u,cache:{}}); }
+  closeModal(); renderAll(); toast('شهر ذخیره شد');
+  if(editingId===activeCity && !city().cache[CUR_YEAR]) fetchSim();
+}
+function delCity(id){
+  if(id===activeCity){toast('ابتدا شهر دیگری را فعال کنید');return}
+  const c=city(id);
+  showModal(`<h3>حذف «${esc(c.name)}»؟</h3><div class="hint">داده‌های ذخیره‌شده این شهر هم پاک می‌شود.</div>
+    <div class="btnrow"><button class="btn" style="background:var(--danger)" onclick="doDel('${id}')">حذف</button><button class="btn ghost" onclick="closeModal()">انصراف</button></div>`);
+}
+function doDel(id){C.splice(C.findIndex(c=>c.id===id),1);closeModal();renderAll();toast('شهر حذف شد')}
+function openManual(){
+  showModal(`<h3>ورود دستی زمان‌های امروز</h3><div class="hint">شهر: ${esc(city().name)} — ۲۹ آذر ۱۴۰۵. فرمت ساعت: ۰۵:۳۷</div>
+    <label class="lbl">اذان صبح</label><input class="field ltr" value="05:37">
+    <label class="lbl">اذان ظهر</label><input class="field ltr" value="11:26">
+    <label class="lbl">اذان مغرب</label><input class="field ltr" value="16:56">
+    <div class="btnrow"><button class="btn" onclick="closeModal();toast('زمان‌های امروز ذخیره شد')">ذخیره</button><button class="btn ghost" onclick="closeModal()">انصراف</button></div>`);
+}
+
+renderAll();
+</script>
+</body>
+</html>
