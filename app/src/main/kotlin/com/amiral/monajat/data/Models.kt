@@ -105,6 +105,10 @@ data class AppSettings(
     /** null = follow the system theme. */
     val darkTheme: Boolean? = null,
     val activeCityId: String = City.DEFAULT_ID,
+    /** App playback level, 0..100. Independent of the phone's volume keys (see PlaybackService). */
+    val volumePercent: Int = 100,
+    /** true: play on the alarm stream (not muted by silent mode, separate from media volume). */
+    val useAlarmStream: Boolean = true,
 )
 
 /** Times are minutes after midnight; sunrise/sunset are -1 when the page does not list them. */
@@ -149,5 +153,5 @@ data class YearInfo(
 sealed class RefreshState {
     data object Idle : RefreshState()
     data class Loading(val cityId: String, val year: Int) : RefreshState()
-    data class Failed(val cityId: String, val year: Int, val message: String) : RefreshState()
+    data class Failed(val cityId: String, val year: Int, val message: String, val detail: String? = null) : RefreshState()
 }

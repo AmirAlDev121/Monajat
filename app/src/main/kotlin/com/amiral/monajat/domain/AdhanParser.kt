@@ -17,8 +17,6 @@ object AdhanParser {
 
     private val monthIndex: Map<String, Int> = Jalali.monthNames.mapIndexed { i, n -> n to i + 1 }.toMap()
 
-    private val scriptStyle = Regex("<(script|style)[^>]*>[\\s\\S]*?</\\1>", RegexOption.IGNORE_CASE)
-    private val comments = Regex("<!--[\\s\\S]*?-->")
     private val tags = Regex("<[^>]+>")
     private val timeToken = Regex("^\\d{1,2}:\\d{2}(:\\d{2})?$")
 
@@ -99,16 +97,34 @@ object AdhanParser {
         return h * 60 + m
     }
 
+    /** Removes every `<open ...> ... </close>` block (case-insensitive) with plain indexOf loops, no regex recursion. */
+    private fun stripBlocks(src: String, open: String, close: String): String {
+        val sb = StringBuilder(src.length)
+        var pos = 0
+        while (true) {
+            val start = src.indexOf(open, pos, ignoreCase = true)
+            if (start < 0) break
+            sb.append(src, pos, start).append(' ')
+            val end = src.indexOf(close, start + open.length, ignoreCase = true)
+            if (end < 0) { pos = src.length; break }
+            pos = end + close.length
+        }
+        if (pos < src.length) sb.append(src, pos, src.length)
+        return sb.toString()
+    }
+
     internal fun tokenize(html: String): List<String> {
         var s = html
-        s = scriptStyle.replace(s, " ")
-        s = comments.replace(s, " ")
+        s = stripBlocks(s, "<script", "</script>")
+        s = stripBlocks(s, "<style", "</style>")
+        s = stripBlocks(s, "<!--", "-->")
         s = tags.replace(s, " ")
         s = s.replace("&nbsp;", " ").replace("&#160;", " ").replace("&zwnj;", "").replace("&#8204;", "")
             .replace("&rlm;", "").replace("&lrm;", "")
         s = s.asciiDigits()
         s = s.replace('ي', 'ی').replace('ك', 'ک')
-        s = s.replace("\u200C", "").replace("\u200F", "").replace("\u200E", "").replace("\u202B", "").replace("\u202C", "")
+        // zero-width / bidi marks that can sit inside month names or between cells
+        for (c in listOf("\u200C", "\u200B", "\u200D", "\u200F", "\u200E", "\u202A", "\u202B", "\u202C", "\uFEFF")) s = s.replace(c, "")
         s = s.replace('|', ' ').replace('\u00A0', ' ')
         return s.split(Regex("\\s+")).filter { it.isNotEmpty() }
     }

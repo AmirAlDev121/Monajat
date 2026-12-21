@@ -159,48 +159,37 @@ fun SettingsScreen(onAbout: () -> Unit) {
     val loading = refresh is RefreshState.Loading
     AppCard {
         CardTitle("💾 حافظه نهان — ${city?.name ?: ""}")
-        when {
-            loading -> Text("⟳ در حال دریافت اطلاعات سال ${j.year.fa()}…", color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            info != null -> {
-                SettingRow("شهر", null) { Text(city?.name ?: "", fontWeight = FontWeight.Bold, color = p.text) }
-                SettingRow("سال", null) { Text(j.year.fa(), fontWeight = FontWeight.Bold, color = p.text) }
-                SettingRow("روزهای ذخیره‌شده", null) { Badge("${info.days.fa()} روز") }
-                SettingRow("آخرین دریافت", if (info.source == "import") "درون‌ریزی دستی" else "از وب") {
-                    Text(fmtTime(info.fetchedAt), fontSize = 12.sp, color = p.muted)
-                }
-                SettingRow("وضعیت", null) { Badge("✓ آفلاین در دسترس") }
-                val failed = refresh as? RefreshState.Failed
-                if (failed != null && failed.cityId == settings.activeCityId) {
-                    Hint("آخرین تلاش برای به‌روزرسانی ناموفق بود: ${failed.message}")
-                }
-            }
-            else -> {
-                val failed = refresh as? RefreshState.Failed
-                WarnBox(
-                    (if (failed != null && failed.cityId == settings.activeCityId) "${failed.message} و " else "هنوز ") +
-                        "داده‌ای برای «${city?.name ?: ""}» در سال ${j.year.fa()} ذخیره نشده است. می‌توانید دوباره تلاش کنید، زمان‌های امروز را دستی وارد کنید یا فایل JSON درون‌ریزی کنید.",
-                )
+        // Same banner as on the Today screen (states: fetching / error / missing / manual / ready).
+        DataStatusBanner(
+            cityName = city?.name ?: "",
+            cityId = settings.activeCityId,
+            year = j.year,
+            source = source,
+            hasYear = info != null,
+            refresh = refresh,
+            onRetry = { Repo.refreshActive(force = true) },
+        )
+        VSpace(6)
+        if (info != null) {
+            SettingRow("سال", null) { Text(j.year.fa(), fontWeight = FontWeight.Bold, color = p.text) }
+            SettingRow("روزهای ذخیره‌شده", null) { Badge("${info.days.fa()} روز") }
+            SettingRow("آخرین دریافت", if (info.source == "import") "درون‌ریزی دستی" else "از وب") {
+                Text(fmtTime(info.fetchedAt), fontSize = 12.sp, color = p.muted)
             }
         }
         SettingRow(
-            "زمان‌های امروز",
-            when (source) {
-                TodaySource.MANUAL -> "دستی وارد شده؛ فقط برای امروز معتبر است"
-                TodaySource.CACHE -> "از تقویم ذخیره‌شده سال"
-                TodaySource.NONE -> "موجود نیست"
-            },
-        ) {
-            when (source) {
-                TodaySource.MANUAL -> Badge("✓ دستی")
-                TodaySource.CACHE -> Badge("✓ آماده")
-                TodaySource.NONE -> Badge("! ناموجود", danger = true)
-            }
-        }
+            "آدرس این سال",
+            null,
+        ) {}
+        Text(
+            city?.urlFor(j.year) ?: "", fontSize = 12.sp, color = p.muted,
+            style = TextStyle(textDirection = TextDirection.Ltr), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+        )
         if (source == TodaySource.MANUAL) {
-            VSpace(8)
             GhostButton("حذف ورود دستی امروز", Modifier.fillMaxWidth(), danger = true) { Repo.clearManualToday() }
+            VSpace(8)
         }
-        VSpace(10)
+        VSpace(4)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PrimaryButton("⟳ به‌روزرسانی", Modifier.weight(1f), enabled = !loading) { Repo.refreshActive(force = true) }
             GhostButton("درون‌ریزی JSON", Modifier.weight(1f)) { importLauncher.launch(arrayOf("*/*")) }
@@ -208,6 +197,20 @@ fun SettingsScreen(onAbout: () -> Unit) {
         VSpace(8)
         GhostButton("ورود دستی زمان‌های امروز", Modifier.fillMaxWidth()) { dialog = Dialog.Manual }
         Hint("قالب JSON: {\"year\":${j.year}, \"days\":[{\"m\":1,\"d\":1,\"fajr\":248,\"dhuhr\":691,\"maghrib\":1073}, …]} — زمان‌ها بر حسب دقیقه از نیمه‌شب.")
+    }
+
+    // ---- volume ----
+    AppCard {
+        CardTitle("🔊 صدای پخش")
+        VolumeControl(settings.volumePercent) { Repo.setVolume(it) }
+        SettingRow(
+            "پخش روی کانال آلارم",
+            "مستقل از صدای رسانه و حالت بی‌صدا/ویبره. هنگام پخش، صدای آلارم گوشی موقتاً به حداکثر می‌رسد و بعد به مقدار قبلی برمی‌گردد؛ سطح انتخابی شما همین‌جا اعمال می‌شود.",
+        ) { GoldSwitch(settings.useAlarmStream) { Repo.setUseAlarmStream(it) } }
+        Hint(
+            "محدودیت اندروید: در حالت «مزاحم نشوید» با گزینه «سکوت کامل» یا اگر آلارم‌ها در آن مسدود شده باشند، هیچ برنامه‌ای نمی‌تواند صدا پخش کند. " +
+                "در حالت‌های عادی و «فقط اولویت‌دار/آلارم‌ها» صدا پخش می‌شود. اگر این گزینه خاموش باشد، پخش روی کانال رسانه است و از صدای رسانه و حالت بی‌صدا تأثیر می‌گیرد.",
+        )
     }
 
     // ---- general ----

@@ -29,7 +29,8 @@ import java.net.URL
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 
-class FetchException(message: String) : Exception(message)
+/** [detail] is a multi-line technical diagnostic (URL, HTTP status, headers, first characters of the body). */
+class FetchException(message: String, val detail: String? = null) : Exception(message)
 
 /**
  * Single source of truth for settings, cities, sections and the adhan cache.
@@ -234,6 +235,20 @@ object Repo {
         }
     }
 
+    fun setVolume(percent: Int) {
+        _settings.update { it.copy(volumePercent = percent.coerceIn(0, 100)) }
+        scope.launch { store.saveSettings(_settings.value) }
+    }
+
+    fun setUseAlarmStream(on: Boolean) {
+        _settings.update { it.copy(useAlarmStream = on) }
+        scope.launch { store.saveSettings(_settings.value) }
+    }
+
+    fun alarmVolumeBackup(): Int? = store.alarmVolumeBackup()
+
+    fun setAlarmVolumeBackup(index: Int?) = store.setAlarmVolumeBackup(index)
+
     fun setDarkTheme(dark: Boolean?) {
         _settings.update { it.copy(darkTheme = dark) }
         scope.launch { store.saveSettings(_settings.value) }
@@ -341,7 +356,10 @@ object Repo {
             }
             true
         } catch (e: Exception) {
-            if (userVisible) _refresh.value = RefreshState.Failed(city.id, year, friendlyError(e))
+            if (userVisible) _refresh.value = RefreshState.Failed(
+                city.id, year, friendlyError(e),
+                (e as? FetchException)?.detail ?: (e.javaClass.simpleName + ": " + (e.message ?: "")),
+            )
             false
         }
     }
@@ -353,41 +371,82 @@ object Repo {
         else -> e.message ?: "خطای نامشخص"
     }
 
-    private fun fetchYear(city: City, year: Int): YearData {
-        var url = URL(city.urlFor(year))
-        var html: String? = null
-        for (hop in 0..5) {
-            val conn = url.openConnection() as HttpURLConnection
-            try {
-                conn.connectTimeout = 15_000
-                conn.readTimeout = 30_000
-                conn.requestMethod = "GET"
-                conn.instanceFollowRedirects = false
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) Monajat/1.0")
-                conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,*/*;q=0.8")
-                conn.setRequestProperty("Accept-Language", "fa,en;q=0.8")
-                val code = conn.responseCode
-                if (code in listOf(301, 302, 303, 307, 308)) {
-                    val loc = conn.getHeaderField("Location") ?: throw FetchException("تغییر مسیر نامعتبر از سایت")
-                    url = URL(url, loc)
-                    continue
-                }
-                if (code !in 200..299) throw FetchException("پاسخ سایت: $code")
-                val declared: String? = Regex("charset=([\\w-]+)", RegexOption.IGNORE_CASE)
-                    .find(conn.contentType ?: "")?.groupValues?.get(1)
-                val cs: java.nio.charset.Charset = declared
-                    ?.let { name -> runCatching { java.nio.charset.Charset.forName(name) }.getOrNull() }
-                    ?: Charsets.UTF_8
-                html = conn.inputStream.use { String(it.readBytes(), cs) }
-                break
-            } finally {
-                conn.disconnect()
-            }
+    private const val BROWSER_UA =
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) " +
+            "Chrome/131.0.0.0 Mobile Safari/537.36"
+
+    private fun collapse(s: String, max: Int): String = s.replace(Regex("\\s+"), " ").trim().take(max)
+
+    private fun sniffCharset(headerValue: String?, head: ByteArray): java.nio.charset.Charset {
+        val fromHeader = Regex("charset=\"?([\\w-]+)", RegexOption.IGNORE_CASE).find(headerValue ?: "")?.groupValues?.get(1)
+        val fromMeta = Regex("charset=\"?([\\w-]+)", RegexOption.IGNORE_CASE)
+            .find(String(head, 0, minOf(head.size, 4096), Charsets.ISO_8859_1))?.groupValues?.get(1)
+        for (name in listOf(fromHeader, fromMeta)) {
+            if (name != null) runCatching { java.nio.charset.Charset.forName(name) }.getOrNull()?.let { return it }
         }
-        val page = html ?: throw FetchException("تعداد تغییر مسیرها زیاد بود")
-        val days = AdhanParser.parse(page)
-        if (days.size < 28) throw FetchException("ساختار صفحه قابل تشخیص نبود (${days.size} روز پیدا شد)")
-        return YearData(city.id, year, System.currentTimeMillis(), "web", days)
+        return Charsets.UTF_8
+    }
+
+    /**
+     * Downloads and parses the page for [year]. Any failure carries a [FetchException.detail] with the exact URL,
+     * HTTP status, content type and the first 200 characters of the response so the cause (network / HTTP status /
+     * parser) can be told apart from the Settings screen.
+     */
+    private fun fetchYear(city: City, year: Int): YearData {
+        val startUrl = city.urlFor(year)
+        val diag = StringBuilder("درخواست: $startUrl")
+        try {
+            var url = URL(startUrl)
+            var body: ByteArray? = null
+            var contentType: String? = null
+            for (hop in 0..5) {
+                val conn = url.openConnection() as HttpURLConnection
+                try {
+                    conn.connectTimeout = 15_000
+                    conn.readTimeout = 30_000
+                    conn.requestMethod = "GET"
+                    conn.instanceFollowRedirects = false
+                    conn.setRequestProperty("User-Agent", BROWSER_UA)
+                    conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                    conn.setRequestProperty("Accept-Language", "fa-IR,fa;q=0.9,en;q=0.7")
+                    val code = conn.responseCode
+                    diag.append("\nHTTP $code ${conn.responseMessage ?: ""} ← ${url}")
+                    if (code in listOf(301, 302, 303, 307, 308)) {
+                        val loc = conn.getHeaderField("Location") ?: throw FetchException("تغییر مسیر نامعتبر از سایت", diag.toString())
+                        diag.append("\nتغییر مسیر به: $loc")
+                        url = URL(url, loc)
+                        continue
+                    }
+                    contentType = conn.contentType
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
+                    diag.append("\nContent-Type: ${contentType ?: "-"} | ${bytes.size} بایت")
+                    if (code !in 200..299) {
+                        val head = collapse(String(bytes, sniffCharset(contentType, bytes)), 200)
+                        diag.append("\nشروع پاسخ: $head")
+                        throw FetchException("پاسخ سایت: HTTP $code", diag.toString())
+                    }
+                    body = bytes
+                    break
+                } finally {
+                    conn.disconnect()
+                }
+            }
+            val bytes = body ?: throw FetchException("تعداد تغییر مسیرها زیاد بود", diag.toString())
+            val page = String(bytes, sniffCharset(contentType, bytes))
+            val days = AdhanParser.parse(page)
+            diag.append("\nروزهای شناخته‌شده: ${days.size}")
+            if (days.size < 28) {
+                diag.append("\nشروع پاسخ: ${collapse(page, 200)}")
+                throw FetchException("ساختار صفحه قابل تشخیص نبود (${days.size} روز پیدا شد)", diag.toString())
+            }
+            return YearData(city.id, year, System.currentTimeMillis(), "web", days)
+        } catch (e: FetchException) {
+            throw e
+        } catch (e: java.io.IOException) {
+            diag.append("\n${e.javaClass.simpleName}: ${e.message ?: ""}")
+            throw FetchException(friendlyError(e), diag.toString())
+        }
     }
 
     private fun rebuildCacheIndex() {

@@ -15,6 +15,8 @@ class MonajatApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Repo.init(this)
+        // If a previous playback was killed before it could restore the user's alarm volume, do it now.
+        com.amiral.monajat.scheduler.AlarmVolume.restore(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_PLAYBACK, "پخش مناجات", NotificationManager.IMPORTANCE_LOW).apply {

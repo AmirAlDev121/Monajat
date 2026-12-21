@@ -107,6 +107,8 @@ class Store(context: Context) {
         defaultGapSec = prefs.getInt("defaultGapSec", 60),
         darkTheme = if (prefs.contains("darkTheme")) prefs.getBoolean("darkTheme", false) else null,
         activeCityId = prefs.getString("activeCityId", City.DEFAULT_ID) ?: City.DEFAULT_ID,
+        volumePercent = prefs.getInt("volumePercent", 100).coerceIn(0, 100),
+        useAlarmStream = prefs.getBoolean("useAlarmStream", true),
     )
 
     fun saveSettings(s: AppSettings) {
@@ -114,6 +116,8 @@ class Store(context: Context) {
             putInt("defaultGapSec", s.defaultGapSec)
             if (s.darkTheme == null) remove("darkTheme") else putBoolean("darkTheme", s.darkTheme)
             putString("activeCityId", s.activeCityId)
+            putInt("volumePercent", s.volumePercent.coerceIn(0, 100))
+            putBoolean("useAlarmStream", s.useAlarmStream)
         }.apply()
     }
 
@@ -175,6 +179,15 @@ class Store(context: Context) {
         val o = JSONObject()
         map.forEach { (k, v) -> o.put(k, Codec.dayToJson(v)) }
         prefs.edit().putString("manual", o.toString()).apply()
+    }
+
+    // ---------- alarm-stream volume backup (restored after playback, even after a crash) ----------
+
+    /** The user's own alarm volume index saved before the app raised it for playback, or null. */
+    fun alarmVolumeBackup(): Int? = if (prefs.contains("alarmVolumeBackup")) prefs.getInt("alarmVolumeBackup", 0) else null
+
+    fun setAlarmVolumeBackup(index: Int?) {
+        prefs.edit().apply { if (index == null) remove("alarmVolumeBackup") else putInt("alarmVolumeBackup", index) }.commit()
     }
 
     // ---------- last played (prevents double playback) ----------

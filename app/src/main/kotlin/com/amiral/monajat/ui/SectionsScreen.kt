@@ -25,7 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,7 +56,7 @@ private fun rememberAudioPicker(prayer: Prayer): () -> Unit {
 @Composable
 fun PrayerTabs(selected: Prayer, onSelect: (Prayer) -> Unit) {
     val p = palette
-    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Prayer.entries.forEach { pr ->
             val sel = pr == selected
             Column(
@@ -126,7 +128,10 @@ fun SectionsScreen() {
                         Text("ابتدا یک فایل صوتی اضافه کنید.", fontSize = 13.sp, color = p.text, lineHeight = 22.sp)
                     } else {
                         val dur = (file.durationMs + 999) / 1000
-                        Text("فایل امروز: ${file.name}", fontSize = 13.sp, color = p.text, lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "فایل امروز: ${file.name}", fontSize = 13.5.sp, color = p.text, lineHeight = 23.sp,
+                            style = TextStyle(textDirection = TextDirection.Content),
+                        )
                         Text("مدت: ${fmtDuration(dur)} + فاصله ${fmtGap(gap)}", fontSize = 13.sp, color = p.text, lineHeight = 22.sp)
                         if (adhanToday != null) {
                             val start = Planner.startSecondsBeforeAdhan(adhanToday, file.durationMs, gap)
@@ -201,35 +206,41 @@ fun TimeStepper(minutes: Int, onChange: (Int) -> Unit) {
     }
 }
 
+/**
+ * File list with the COMPLETE file name (wraps over as many lines as needed). Each item is a small card:
+ * name on top, then duration + "امروز" badge on one side and the ▲ ▼ ✕ buttons on the other.
+ */
 @Composable
 fun AudioList(prayer: Prayer, files: List<AudioItem>, todayIndex: Int, reorder: Boolean) {
     val p = palette
     if (files.isEmpty()) {
-        Hint("فایلی انتخاب نشده است.", Modifier.padding(bottom = 8.dp))
+        Hint("فایلی انتخاب نشده است.", Modifier.padding(bottom = 10.dp))
         return
     }
     files.forEachIndexed { i, f ->
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Column(
+            Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(16.dp)).background(p.surface2).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(p.surface), contentAlignment = Alignment.Center) {
-                Text("🎵", fontSize = 18.sp)
-            }
-            Column(Modifier.weight(1f)) {
-                Text(f.name, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(fmtDuration((f.durationMs + 999) / 1000), fontSize = 11.sp, color = p.muted)
-                    if (i == todayIndex) {
-                        Text(
-                            "امروز", fontSize = 10.sp, color = Color.White,
-                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(p.gold).padding(horizontal = 7.dp, vertical = 1.dp),
-                        )
-                    }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(p.surface), contentAlignment = Alignment.Center) {
+                    Text("🎵", fontSize = 18.sp)
                 }
+                Text(
+                    f.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text, lineHeight = 22.sp,
+                    style = TextStyle(textDirection = TextDirection.Content),
+                    modifier = Modifier.weight(1f).padding(top = 1.dp),
+                )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(fmtDuration((f.durationMs + 999) / 1000), fontSize = 12.sp, color = p.muted)
+                if (i == todayIndex) {
+                    Text(
+                        "امروز", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(p.gold).padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+                Box(Modifier.weight(1f))
                 if (reorder) {
                     SmallIconButton("▲", enabled = i > 0) { Repo.moveFile(prayer, i, -1) }
                     SmallIconButton("▼", enabled = i < files.lastIndex) { Repo.moveFile(prayer, i, 1) }

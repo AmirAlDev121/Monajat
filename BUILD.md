@@ -10,8 +10,16 @@ Everything stays on the phone: no analytics, no accounts, no paid services.
 * Multiple cities, each with its own URL template (`{year}` or a base ending with `/`). The whole Jalali year is parsed and cached per city and year, so the app works offline.
 * Alarms: `AlarmManager.setExactAndAllowWhileIdle` -> foreground media service. Re-armed on boot, app update, clock or timezone change.
 * Offline fallback: manual entry of today's three times, or import a JSON file.
+* Volume: own 0-100 % slider (Settings and Today). Playback uses the **alarm stream**, so silent/vibrate mode and a low *media* volume
+  do not matter. While playing, the phone's alarm volume is raised to maximum and the slider is applied as player gain; the user's
+  alarm volume is restored afterwards (also on the next launch if the app was killed mid-playback).
+  Limit: Do Not Disturb set to "Total silence" (or with alarms blocked) silences every app; nothing can bypass that without special system access.
+* Fetch diagnostics: when a download or parse fails, Settings shows the exact URL, HTTP status, content type and the first 200 characters of the response.
 
 `docs/monajat-mockup.html` is the approved UI mockup.
+
+The parser is tested against `app/src/test/resources/zabol_1405_real.html`, the real table section of https://irangaah.ir/azan/zabol/1405
+(one `<tbody id="yearBody">`, a `<tr class="azan-month-row">` per month, rows `<td>۱ فروردین</td>` + five times).
 
 ## Push to GitHub and build the APK
 

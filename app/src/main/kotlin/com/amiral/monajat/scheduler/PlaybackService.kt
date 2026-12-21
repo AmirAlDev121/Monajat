@@ -22,6 +22,7 @@ import com.amiral.monajat.data.AudioItem
 import com.amiral.monajat.data.Prayer
 import com.amiral.monajat.data.Repo
 import com.amiral.monajat.domain.Planner
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -37,6 +38,8 @@ class PlaybackService : Service() {
 
     private var player: MediaPlayer? = null
     private var focusRequest: AudioFocusRequest? = null
+    private var volumeJob: Job? = null
+    private var raisedAlarm = false
     private val audioManager: AudioManager by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
@@ -78,20 +81,29 @@ class PlaybackService : Service() {
         return START_NOT_STICKY
     }
 
+    private fun playbackAttributes(useAlarm: Boolean): AudioAttributes = AudioAttributes.Builder()
+        // ALARM: not muted by silent/vibrate mode, own volume stream. MEDIA: follows the media volume and silent mode.
+        .setUsage(if (useAlarm) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+        .build()
+
     private fun startPlayback(prayer: Prayer, file: AudioItem) {
         releasePlayer()
-        requestFocus()
+        val settings = Repo.settings.value
+        val attrs = playbackAttributes(settings.useAlarmStream)
+        if (settings.useAlarmStream) {
+            AlarmVolume.raise(applicationContext)
+            raisedAlarm = true
+        }
+        requestFocus(attrs)
         val mp = MediaPlayer()
         try {
-            mp.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build(),
-            )
+            mp.setAudioAttributes(attrs)
             mp.setWakeMode(applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
             mp.setDataSource(applicationContext, Uri.parse(file.uri))
+            applyVolume(mp, settings.volumePercent)
             mp.setOnPreparedListener { prepared ->
+                applyVolume(prepared, Repo.settings.value.volumePercent)
                 prepared.start()
                 showForeground(buildNotification("${prayer.shortTitle}: ${file.name}"))
             }
@@ -103,6 +115,11 @@ class PlaybackService : Service() {
             }
             player = mp
             mp.prepareAsync()
+            // Follow the volume slider live while playing.
+            volumeJob?.cancel()
+            volumeJob = Repo.scope.launch {
+                Repo.settings.collect { st -> player?.let { applyVolume(it, st.volumePercent) } }
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Could not play ${file.name}", e)
             runCatching { mp.release() }
@@ -111,11 +128,12 @@ class PlaybackService : Service() {
         }
     }
 
-    private fun requestFocus() {
-        val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-            .build()
+    private fun applyVolume(mp: MediaPlayer, percent: Int) {
+        val g = AlarmVolume.gain(percent)
+        runCatching { mp.setVolume(g, g) }
+    }
+
+    private fun requestFocus(attrs: AudioAttributes) {
         val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(attrs)
             .setOnAudioFocusChangeListener(focusListener)
@@ -134,8 +152,18 @@ class PlaybackService : Service() {
         player = null
     }
 
+    private fun restoreSystemVolume() {
+        volumeJob?.cancel()
+        volumeJob = null
+        if (raisedAlarm) {
+            AlarmVolume.restore(applicationContext)
+            raisedAlarm = false
+        }
+    }
+
     private fun stopPlayback() {
         releasePlayer()
+        restoreSystemVolume()
         focusRequest?.let { runCatching { audioManager.abandonAudioFocusRequest(it) } }
         focusRequest = null
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -179,6 +207,7 @@ class PlaybackService : Service() {
 
     override fun onDestroy() {
         releasePlayer()
+        restoreSystemVolume()
         focusRequest?.let { runCatching { audioManager.abandonAudioFocusRequest(it) } }
         super.onDestroy()
     }

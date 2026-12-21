@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -38,11 +40,11 @@ fun AppCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(bottom = 12.dp)
+            .padding(bottom = 14.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(p.surface)
             .border(1.dp, p.line, RoundedCornerShape(20.dp))
-            .padding(16.dp),
+            .padding(18.dp),
         content = content,
     )
 }
@@ -50,7 +52,7 @@ fun AppCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -
 @Composable
 fun CardTitle(text: String, trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = palette.text, modifier = Modifier.weight(1f))
+        Text(text, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = palette.text, modifier = Modifier.weight(1f))
         trailing?.invoke()
     }
 }
@@ -71,13 +73,13 @@ fun SettingRow(
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(vertical = 10.dp),
+        modifier = modifier.fillMaxWidth().padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.text)
-            if (desc != null) Text(desc, fontSize = 12.sp, color = palette.muted, modifier = Modifier.padding(top = 2.dp))
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = palette.text)
+            if (desc != null) Text(desc, fontSize = 12.5.sp, color = palette.muted, lineHeight = 20.sp, modifier = Modifier.padding(top = 2.dp))
         }
         trailing()
     }
@@ -268,3 +270,27 @@ fun WarnBox(text: String) {
 
 @Composable
 fun VSpace(h: Int) = Spacer(Modifier.height(h.dp))
+
+/** App playback volume, 0..100 %. Independent of the phone's volume keys (see PlaybackService). */
+@Composable
+fun VolumeControl(percent: Int, onChange: (Int) -> Unit) {
+    val p = palette
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(if (percent == 0) "🔇" else if (percent < 50) "🔉" else "🔊", fontSize = 22.sp)
+        Slider(
+            value = percent / 100f,
+            onValueChange = { onChange((it * 100f).toInt().coerceIn(0, 100)) },
+            valueRange = 0f..1f,
+            modifier = Modifier.weight(1f),
+            colors = SliderDefaults.colors(
+                thumbColor = p.gold,
+                activeTrackColor = p.gold,
+                inactiveTrackColor = p.line,
+            ),
+        )
+        Text(
+            "${percent.toString().map { '۰' + (it - '0') }.joinToString("")}٪",
+            fontWeight = FontWeight.Bold, fontSize = 15.sp, color = p.text, modifier = Modifier.width(48.dp),
+        )
+    }
+}

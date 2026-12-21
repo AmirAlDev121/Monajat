@@ -135,8 +135,8 @@ class AdhanParserTest {
     /**
      * Sample shaped like the layout described for https://irangaah.ir/azan/zabol/1405: one section per Jalali month,
      * Persian digits, a weekday in the day cell, header row "روز | اذان صبح | طلوع | اذان ظهر | غروب | اذان مغرب".
-     * NOTE: written from that description (the real page could not be fetched while building), not a saved copy of
-     * the live page. If the live page differs, replace this sample with a sanitised copy of it.
+     * NOTE: hand-written variant (weekday cell, month header with year) to test tolerance; the verbatim real page is covered by RealPageTest.
+     * (see zabol_1405_real.html).
      */
     private val sampleRealLayout = """
         <main><h1>اوقات شرعی زابل در سال ۱۴۰۵</h1>
