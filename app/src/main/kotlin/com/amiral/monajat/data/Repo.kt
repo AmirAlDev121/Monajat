@@ -121,6 +121,27 @@ object Repo {
         return y.days.firstOrNull { it.month == j.month && it.day == j.day }
     }
 
+    /**
+     * Single definition of "do we have today's adhan times, and from where". Both the Today and the Settings
+     * screens use this so they can never disagree. Manual entries win over the cached year (explicit override).
+     */
+    fun todaySource(cityId: String, j: JDate): TodaySource {
+        if (_manual.value.containsKey("$cityId|${j.year}|${j.month}|${j.day}")) return TodaySource.MANUAL
+        val y = yearData(cityId, j.year) ?: return TodaySource.NONE
+        return if (y.days.any { it.month == j.month && it.day == j.day }) TodaySource.CACHE else TodaySource.NONE
+    }
+
+    fun clearManualToday() {
+        val j = Jalali.fromGregorian(LocalDate.now())
+        val key = "${activeCity().id}|${j.year}|${j.month}|${j.day}"
+        _manual.update { it - key }
+        scope.launch {
+            store.saveManual(_manual.value)
+            Scheduler.rescheduleAll(appContext)
+        }
+        message("ورود دستی امروز حذف شد")
+    }
+
     fun timesForDate(date: LocalDate): DayTimes? = timesFor(_settings.value.activeCityId, Jalali.fromGregorian(date))
 
     fun lastPlayed(p: Prayer): Long? = store.lastPlayedEpochDay(p)
@@ -224,7 +245,7 @@ object Repo {
     fun addCity(name: String, url: String): String? {
         validateCity(name, url, null)?.let { return it }
         val id = "c" + System.currentTimeMillis().toString(36)
-        _cities.update { it + City(id, name.trim(), url.trim()) }
+        _cities.update { it + City(id, name.trim(), normalizeCityTemplate(url)) }
         scope.launch { store.saveCities(_cities.value); rebuildCacheIndex() }
         return null
     }
@@ -232,8 +253,9 @@ object Repo {
     fun editCity(id: String, name: String, url: String): String? {
         validateCity(name, url, id)?.let { return it }
         val old = _cities.value.firstOrNull { it.id == id } ?: return "شهر پیدا نشد"
-        val urlChanged = old.urlTemplate != url.trim()
-        _cities.update { list -> list.map { if (it.id == id) it.copy(name = name.trim(), urlTemplate = url.trim()) else it } }
+        val clean = normalizeCityTemplate(url)
+        val urlChanged = normalizeCityTemplate(old.urlTemplate) != clean
+        _cities.update { list -> list.map { if (it.id == id) it.copy(name = name.trim(), urlTemplate = clean) else it } }
         scope.launch {
             store.saveCities(_cities.value)
             if (urlChanged) {

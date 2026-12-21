@@ -147,7 +147,10 @@ class Store(context: Context) {
         return runCatching {
             val arr = JSONArray(raw)
             val list = (0 until arr.length()).map { Codec.cityFromJson(arr.getJSONObject(it)) }
-            list.ifEmpty { listOf(City.DEFAULT) }
+            // Migrate older spellings (e.g. ".../zabol/1405") to the clean "{year}" form.
+            val clean = list.map { it.copy(urlTemplate = normalizeCityTemplate(it.urlTemplate)) }
+            if (clean != list) saveCities(clean)
+            clean.ifEmpty { listOf(City.DEFAULT) }
         }.getOrDefault(listOf(City.DEFAULT))
     }
 

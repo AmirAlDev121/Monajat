@@ -1,5 +1,7 @@
 package com.amiral.monajat.data
 
+import com.amiral.monajat.domain.asciiDigits
+
 /** The three prayer sections of the app. */
 enum class Prayer(
     val key: String,
@@ -56,14 +58,40 @@ data class City(
     }
 }
 
-fun buildCityUrl(template: String, year: Int): String {
-    val t = template.trim()
-    return when {
-        t.contains("{year}") -> t.replace("{year}", year.toString())
-        t.endsWith("/") -> t + year
-        else -> "$t/$year"
+private val YEAR_PLACEHOLDER = Regex("\\{year\\}", RegexOption.IGNORE_CASE)
+private val JALALI_YEAR_SEGMENT = Regex("^1[34]\\d{2}$")
+
+/**
+ * Turns any accepted spelling of a city address into the clean stored form that contains `{year}`:
+ *  - `https://irangaah.ir/azan/zabol/{year}`  -> unchanged
+ *  - `https://irangaah.ir/azan/zabol/`        -> `https://irangaah.ir/azan/zabol/{year}`
+ *  - `https://irangaah.ir/azan/zabol`         -> `https://irangaah.ir/azan/zabol/{year}`
+ *  - `https://irangaah.ir/azan/zabol/1405`    -> `https://irangaah.ir/azan/zabol/{year}` (trailing Jalali year 1300-1499 is replaced, never appended)
+ * Persian digits are accepted, a query string / fragment is kept after the year, and an already doubled
+ * trailing year (`.../1405/1405`) collapses to one placeholder.
+ */
+fun normalizeCityTemplate(raw: String): String {
+    val t = raw.trim().asciiDigits()
+    if (YEAR_PLACEHOLDER.containsMatchIn(t)) return YEAR_PLACEHOLDER.replace(t, "{year}")
+
+    val cut = t.indexOfFirst { it == '?' || it == '#' }
+    val tail = if (cut >= 0) t.substring(cut) else ""
+    var path = (if (cut >= 0) t.substring(0, cut) else t).trimEnd('/')
+
+    // Drop trailing year segments, but never the host itself.
+    while (true) {
+        val afterScheme = path.substringAfter("://", path)
+        if (!afterScheme.contains('/')) break
+        val last = path.substringAfterLast('/')
+        if (!JALALI_YEAR_SEGMENT.matches(last)) break
+        path = path.dropLast(last.length).trimEnd('/')
     }
+    return "$path/{year}$tail"
 }
+
+/** Resolves the page URL for a Jalali [year] from any accepted template spelling. */
+fun buildCityUrl(template: String, year: Int): String =
+    normalizeCityTemplate(template).replace("{year}", year.toString())
 
 fun isValidCityUrl(url: String): Boolean {
     val t = url.trim()
@@ -105,6 +133,9 @@ data class YearData(
     val source: String,
     val days: List<DayTimes>,
 )
+
+/** Where today's adhan times come from; Today and Settings screens both derive their status from this. */
+enum class TodaySource { MANUAL, CACHE, NONE }
 
 /** Summary shown in the Settings cache status. */
 data class YearInfo(

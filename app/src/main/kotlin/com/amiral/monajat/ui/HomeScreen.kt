@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.amiral.monajat.data.Prayer
 import com.amiral.monajat.data.Repo
+import com.amiral.monajat.data.TodaySource
 import com.amiral.monajat.domain.Jalali
 import com.amiral.monajat.domain.Planner
 import com.amiral.monajat.domain.fmtMinutes
@@ -61,7 +62,9 @@ fun HomeScreen() {
     val today = LocalDate.now()
     val j = Jalali.fromGregorian(today)
     val city = cities.firstOrNull { it.id == settings.activeCityId }
-    val times = remember(cacheIndex, manual, settings.activeCityId, j) { Repo.timesFor(settings.activeCityId, j) }
+    // One source of truth for "do we have today's times": the cards below all derive from it.
+    val source = remember(cacheIndex, manual, settings.activeCityId, j) { Repo.todaySource(settings.activeCityId, j) }
+    val times = if (source == TodaySource.NONE) null else Repo.timesFor(settings.activeCityId, j)
     val next = upcoming.firstOrNull()
 
     // Hero
@@ -104,9 +107,17 @@ fun HomeScreen() {
 
     // Today's adhans
     AppCard {
-        CardTitle("🕌 اذان‌های امروز") { Badge(city?.name ?: "—") }
+        CardTitle("🕌 اذان‌های امروز") {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (source == TodaySource.MANUAL) Badge("دستی", muted = true)
+                Badge(city?.name ?: "—")
+            }
+        }
         if (times == null) {
-            WarnBox("زمان اذان امروز برای «${city?.name ?: ""}» موجود نیست. از «تنظیمات» دریافت کنید، فایل JSON درون‌ریزی کنید یا زمان‌ها را دستی وارد کنید.")
+            WarnBox(
+                "زمان اذان امروز برای «${city?.name ?: ""}» ذخیره نشده است و هیچ زمان نمونه‌ای نمایش داده نمی‌شود. " +
+                    "از «تنظیمات ← حافظه نهان» اطلاعات سال را دریافت کنید، فایل JSON درون‌ریزی کنید یا زمان‌های امروز را دستی وارد کنید.",
+            )
         }
         Prayer.entries.forEachIndexed { i, pr ->
             val cfg = sections[pr]
@@ -145,7 +156,7 @@ fun HomeScreen() {
         }
     }
 
-    // Status
+    // Status (derived from the same `source` as the times above)
     val hasYear = cacheIndex.any { it.cityId == settings.activeCityId && it.year == j.year }
     AppCard {
         CardTitle("ℹ️ وضعیت")
@@ -153,10 +164,19 @@ fun HomeScreen() {
             title = "داده‌های اذان — ${city?.name ?: ""}",
             desc = when {
                 refresh is com.amiral.monajat.data.RefreshState.Loading -> "در حال دریافت…"
-                hasYear -> "ذخیره‌شده برای سال ${j.year.fa()} — آفلاین در دسترس"
-                else -> "داده‌ای برای سال ${j.year.fa()} نیست"
+                source == TodaySource.MANUAL ->
+                    "زمان‌های امروز دستی وارد شده" + if (hasYear) " — سال ${j.year.fa()} هم ذخیره است" else " — تقویم سال ذخیره نشده"
+                source == TodaySource.CACHE -> "ذخیره‌شده برای سال ${j.year.fa()} — آفلاین در دسترس"
+                hasYear -> "سال ${j.year.fa()} ذخیره است اما امروز در آن پیدا نشد"
+                else -> "داده‌ای برای سال ${j.year.fa()} نیست — دریافت، درون‌ریزی JSON یا ورود دستی را از تنظیمات انجام دهید"
             },
-        ) { Badge(if (hasYear) "✓ آماده" else "! ناموجود", danger = !hasYear) }
+        ) {
+            when (source) {
+                TodaySource.MANUAL -> Badge("✓ دستی")
+                TodaySource.CACHE -> Badge("✓ آماده")
+                TodaySource.NONE -> Badge("! ناموجود", danger = true)
+            }
+        }
         SettingRow(
             title = "زمان‌بندی پس‌زمینه",
             desc = if (Scheduler.canScheduleExact(androidx.compose.ui.platform.LocalContext.current)) "آلارم دقیق فعال است" else "مجوز آلارم دقیق داده نشده (از تنظیمات بدهید)",

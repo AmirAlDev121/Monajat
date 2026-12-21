@@ -51,6 +51,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.amiral.monajat.data.City
 import com.amiral.monajat.data.RefreshState
 import com.amiral.monajat.data.Repo
+import com.amiral.monajat.data.TodaySource
 import com.amiral.monajat.domain.AdhanParser
 import com.amiral.monajat.domain.Jalali
 import com.amiral.monajat.domain.fa
@@ -153,6 +154,8 @@ fun SettingsScreen(onAbout: () -> Unit) {
     // ---- cache status ----
     val city = cities.firstOrNull { it.id == settings.activeCityId }
     val info = cacheIndex.firstOrNull { it.cityId == settings.activeCityId && it.year == j.year }
+    val manual by Repo.manual.collectAsState()
+    val source = remember(cacheIndex, manual, settings.activeCityId, j) { Repo.todaySource(settings.activeCityId, j) }
     val loading = refresh is RefreshState.Loading
     AppCard {
         CardTitle("💾 حافظه نهان — ${city?.name ?: ""}")
@@ -178,6 +181,24 @@ fun SettingsScreen(onAbout: () -> Unit) {
                         "داده‌ای برای «${city?.name ?: ""}» در سال ${j.year.fa()} ذخیره نشده است. می‌توانید دوباره تلاش کنید، زمان‌های امروز را دستی وارد کنید یا فایل JSON درون‌ریزی کنید.",
                 )
             }
+        }
+        SettingRow(
+            "زمان‌های امروز",
+            when (source) {
+                TodaySource.MANUAL -> "دستی وارد شده؛ فقط برای امروز معتبر است"
+                TodaySource.CACHE -> "از تقویم ذخیره‌شده سال"
+                TodaySource.NONE -> "موجود نیست"
+            },
+        ) {
+            when (source) {
+                TodaySource.MANUAL -> Badge("✓ دستی")
+                TodaySource.CACHE -> Badge("✓ آماده")
+                TodaySource.NONE -> Badge("! ناموجود", danger = true)
+            }
+        }
+        if (source == TodaySource.MANUAL) {
+            VSpace(8)
+            GhostButton("حذف ورود دستی امروز", Modifier.fillMaxWidth(), danger = true) { Repo.clearManualToday() }
         }
         VSpace(10)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -290,12 +311,14 @@ private fun CityDialog(city: City?, onDismiss: () -> Unit) {
                 )
                 if (url.isNotBlank()) {
                     Text(
-                        "آدرس نهایی برای ${year.fa()}:\n" + com.amiral.monajat.data.buildCityUrl(url, year),
-                        fontSize = 11.sp, color = p.muted,
+                        "ذخیره می‌شود: " + com.amiral.monajat.data.normalizeCityTemplate(url) + "\n" +
+                            "آدرس نهایی برای ${year.fa()}:\n" + com.amiral.monajat.data.buildCityUrl(url, year) + "\n" +
+                            "آدرس نهایی برای ${(year + 1).fa()}:\n" + com.amiral.monajat.data.buildCityUrl(url, year + 1),
+                        fontSize = 11.sp, color = p.muted, lineHeight = 18.sp,
                         style = TextStyle(textDirection = TextDirection.Ltr),
                     )
                 }
-                Text("می‌توانید {year} را در آدرس بگذارید، یا آدرس پایه‌ای که با / تمام می‌شود وارد کنید.", fontSize = 11.sp, color = p.muted)
+                Text("هر شکلی قبول است: {year}، آدرس پایه (با / یا بدون آن) یا آدرسی که سال دارد؛ سال هیچ‌وقت دوبار اضافه نمی‌شود.", fontSize = 11.sp, color = p.muted)
                 error?.let { Text(it, color = p.danger, fontSize = 12.sp) }
             }
         },

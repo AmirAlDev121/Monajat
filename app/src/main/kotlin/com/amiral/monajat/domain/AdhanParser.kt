@@ -20,7 +20,7 @@ object AdhanParser {
     private val scriptStyle = Regex("<(script|style)[^>]*>[\\s\\S]*?</\\1>", RegexOption.IGNORE_CASE)
     private val comments = Regex("<!--[\\s\\S]*?-->")
     private val tags = Regex("<[^>]+>")
-    private val timeToken = Regex("^\\d{1,2}:\\d{2}$")
+    private val timeToken = Regex("^\\d{1,2}:\\d{2}(:\\d{2})?$")
 
     fun parse(html: String): List<DayTimes> {
         val tokens = tokenize(html)
@@ -32,15 +32,17 @@ object AdhanParser {
             monthIndex[t]?.let { currentMonth = it }
 
             if (isTime(t)) {
+                // Measure the WHOLE run of consecutive times. A run that is not exactly 5 (or 3) long is a
+                // table with different columns, so it is skipped instead of being cut and mis-assigned.
                 var j = i
-                while (j < tokens.size && j - i < 5 && isTime(tokens[j])) j++
+                while (j < tokens.size && isTime(tokens[j])) j++
                 val n = j - i
                 if (n == 5 || n == 3) {
                     val row = buildRow(tokens, i, n, currentMonth)
                     if (row != null) out.putIfAbsent(row.month * 100 + row.day, row)
-                    i = j
-                    continue
                 }
+                i = j
+                continue
             }
             i++
         }
@@ -50,15 +52,26 @@ object AdhanParser {
     private fun buildRow(tokens: List<String>, start: Int, n: Int, currentMonth: Int): DayTimes? {
         var month = currentMonth
         var day = 0
-        if (start >= 1) {
-            val prev = tokens[start - 1]
-            val pm = monthIndex[prev]
+        // Look back over the cells in front of the times (at most 4 tokens, never into the previous row):
+        //   "۱ فروردین"            -> day 1, month from the cell
+        //   "۱"                    -> day 1, month from the last month header
+        //   "شنبه ۱ فروردین"       -> a weekday word in front is skipped
+        var k = 1
+        while (k <= 4 && start - k >= 0) {
+            val tk = tokens[start - k]
+            if (isTime(tk)) break
+            val pm = monthIndex[tk]
             if (pm != null) {
                 month = pm
-                day = tokens.getOrNull(start - 2)?.toIntOrNull() ?: 0
-            } else {
-                day = prev.toIntOrNull() ?: 0
+                day = tokens.getOrNull(start - k - 1)?.toIntOrNull() ?: 0
+                break
             }
+            val num = tk.toIntOrNull()
+            if (num != null && num in 1..31) {
+                day = num
+                break
+            }
+            k++
         }
         if (month !in 1..12 || day !in 1..31) return null
         if (month >= 7 && day > 30) return null

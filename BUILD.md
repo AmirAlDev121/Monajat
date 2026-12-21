@@ -61,6 +61,19 @@ Audio files are chosen with the system file picker; the app keeps read access to
 
 ## Adhan data
 
+City addresses may be written in any of these forms; the app stores the clean `{year}` form and never duplicates the year:
+
+| You type | Used for 1405 | Used for 1406 | Stored as |
+|---|---|---|---|
+| `https://irangaah.ir/azan/zabol/{year}` | `.../zabol/1405` | `.../zabol/1406` | same |
+| `https://irangaah.ir/azan/zabol/` or `.../zabol` | `.../zabol/1405` | `.../zabol/1406` | `.../zabol/{year}` |
+| `https://irangaah.ir/azan/zabol/1405` | `.../zabol/1405` | `.../zabol/1406` | `.../zabol/{year}` |
+
+A trailing Jalali year (1300-1499) is replaced, other numbers stay part of the path. Older saved cities are migrated on first launch.
+
+The Today and Settings screens share one status: times come from a manual entry for today, or from the cached year, or are
+shown as "ناموجود" (no placeholder times are ever displayed).
+
 Default city: Zabol, `https://irangaah.ir/azan/zabol/{year}`.
 The parser does not depend on tag names: it flattens the page to text and looks for rows of five `HH:MM` values
 (Fajr, sunrise, Dhuhr, sunset, Maghrib), taking the day and month from the cell (`۱ فروردین`) or the last month header.
